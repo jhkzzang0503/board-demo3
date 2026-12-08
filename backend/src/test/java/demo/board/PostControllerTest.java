@@ -80,6 +80,56 @@ class PostControllerTest {
     }
 
     @Test
+    void 작성자가_수정하면_새_내용과_수정_시각이_조회된다() throws Exception {
+        long id = write("원래 제목", "원래 내용").body().get("id").asLong();
+        assertThat(client.get("/api/posts/" + id).body().get("updatedAt").isNull()).isTrue();
+
+        var updated = client.write("PUT", "/api/posts/" + id, Map.of("title", "  새 제목  ", "content", "새 내용"));
+        assertThat(updated.status()).isEqualTo(200);
+
+        var read = client.get("/api/posts/" + id).body();
+        assertThat(read.get("title").asText()).isEqualTo("새 제목");
+        assertThat(read.get("content").asText()).isEqualTo("새 내용");
+        assertThat(read.get("updatedAt").isNull()).isFalse();
+        assertThat(read.get("authorId").asLong()).isEqualTo(me.id());
+    }
+
+    @Test
+    void 남과_비로그인은_수정할_수_없고_원문이_남는다() throws Exception {
+        long id = write("내 글", "내용").body().get("id").asLong();
+        var change = Map.of("title", "바꾼 제목", "content", "바꾼 내용");
+
+        for (UserRole role : UserRole.values()) {
+            var other = new ApiClient(port);
+            other.login(ApiClient.createUser(users, encoder, role));
+            var reply = other.write("PUT", "/api/posts/" + id, change);
+            assertThat(reply.status()).isEqualTo(403);
+            assertThat(reply.code()).isEqualTo("FORBIDDEN");
+        }
+        assertThat(new ApiClient(port).write("PUT", "/api/posts/" + id, change).status()).isEqualTo(401);
+
+        Post post = posts.findById(id).orElseThrow();
+        assertThat(post.getTitle()).isEqualTo("내 글");
+        assertThat(post.getContent()).isEqualTo("내용");
+        assertThat(post.getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void 빈_제목으로는_수정되지_않는다() throws Exception {
+        long id = write("내 글", "내용").body().get("id").asLong();
+
+        for (String title : new String[] {"", "   "}) {
+            var reply = client.write("PUT", "/api/posts/" + id, Map.of("title", title, "content", "새 내용"));
+            assertThat(reply.status()).isEqualTo(400);
+        }
+
+        Post post = posts.findById(id).orElseThrow();
+        assertThat(post.getTitle()).isEqualTo("내 글");
+        assertThat(post.getContent()).isEqualTo("내용");
+        assertThat(post.getUpdatedAt()).isNull();
+    }
+
+    @Test
     void CSRF_토큰_없는_쓰기는_403() throws Exception {
         long before = posts.count();
         var reply = client.send("POST", "/api/posts", Map.of("title", "제목", "content", "내용"), null);
