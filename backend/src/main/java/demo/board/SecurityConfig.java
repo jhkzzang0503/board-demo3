@@ -40,6 +40,9 @@ public class SecurityConfig {
                         // 인증 없이 여는 경로는 이 둘뿐 (SEC-008)
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                        // 공지 작성 · 고정은 관리자만 (SEC-007)
+                        .requestMatchers(HttpMethod.POST, "/api/notices").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/notices/*/pin").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 // 화면은 XSRF-TOKEN 쿠키 값을 X-XSRF-TOKEN 헤더에 그대로 보낸다
                 .csrf(csrf -> csrf

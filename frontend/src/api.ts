@@ -57,3 +57,17 @@ export const logout = async () => {
 export const listPosts = () => call<Post[]>('/api/posts');
 export const createPost = (p: NewPost) => call<Post>('/api/posts', { method: 'POST', body: JSON.stringify(p) });
 export const deletePost = (id: number) => call<void>(`/api/posts/${id}`, { method: 'DELETE' });
+
+export type Notice = {
+  id: number;
+  title: string;
+  content: string;
+  pinned: boolean;
+  createdAt: string;
+};
+
+export const listNotices = () => call<Notice[]>('/api/notices');
+export const createNotice = (n: Pick<Notice, 'title' | 'content' | 'pinned'>) =>
+  call<Notice>('/api/notices', { method: 'POST', body: JSON.stringify(n) });
+export const pinNotice = (id: number, pinned: boolean) =>
+  call<Notice>(`/api/notices/${id}/pin`, { method: 'PUT', body: JSON.stringify({ pinned }) });

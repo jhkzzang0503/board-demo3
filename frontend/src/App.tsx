@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { ApiError, createPost, deletePost, listPosts, login, logout, me, Post, User } from './api';
 import { formatDate } from './formatDate';
+import Notices from './Notices';
 
 export default function App() {
   // undefined: 로그인 여부 확인 중 · null: 비로그인
@@ -94,6 +95,8 @@ function Board({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
         <button type="submit">글쓰기</button>
         {error && <p className="error">{error}</p>}
       </form>
+
+      <Notices user={user} fail={fail} />
 
       <ul className="list">
         {posts.map((p) => (
