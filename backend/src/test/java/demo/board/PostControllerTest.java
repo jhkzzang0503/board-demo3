@@ -40,6 +40,52 @@ class PostControllerTest {
     }
 
     @Test
+    void 제목_본문_작성자로_검색하고_최신순이다() throws Exception {
+        String key = "k" + me.loginId();
+        Long byTitle = posts.save(new Post("제목 " + key, "내용", "개발자")).getId();
+        Long byContent = posts.save(new Post("제목", "내용 " + key.toUpperCase(), "개발자")).getId();
+        Long byAuthor = posts.save(new Post("제목", "내용", key)).getId();
+        posts.save(new Post("제목", "내용", "개발자"));
+
+        var found = client.get("/api/posts?q=" + key);
+
+        assertThat(found.status()).isEqualTo(200);
+        assertThat(found.body().get("items")).extracting(p -> p.get("id").asLong())
+                .containsExactly(byAuthor, byContent, byTitle);
+    }
+
+    @Test
+    void 일치하는_글이_없으면_빈_목록이다() throws Exception {
+        var found = client.get("/api/posts?q=none-" + me.loginId());
+
+        assertThat(found.status()).isEqualTo(200);
+        assertThat(found.body().get("items").size()).isZero();
+        assertThat(found.body().get("totalPages").asInt()).isZero();
+    }
+
+    @Test
+    void 글이_21건이면_20건과_1건으로_나뉜다() throws Exception {
+        String key = "p" + me.loginId();
+        for (int i = 0; i < 21; i++) {
+            posts.save(new Post(key, "내용", "개발자"));
+        }
+
+        var first = client.get("/api/posts?q=" + key).body();
+        var second = client.get("/api/posts?page=1&q=" + key).body();
+
+        assertThat(first.get("items").size()).isEqualTo(20);
+        assertThat(second.get("items").size()).isEqualTo(1);
+        assertThat(first.get("totalPages").asInt()).isEqualTo(2);
+        assertThat(first.get("totalElements").asLong()).isEqualTo(21);
+    }
+
+    @Test
+    void 범위를_벗어난_검색어와_페이지는_400이다() throws Exception {
+        assertThat(client.get("/api/posts?page=-1").status()).isEqualTo(400);
+        assertThat(client.get("/api/posts?q=" + "a".repeat(101)).status()).isEqualTo(400);
+    }
+
+    @Test
     void 글을_쓰고_목록에서_본다() throws Exception {
         var created = write("첫 글", "내용");
         assertThat(created.status()).isEqualTo(201);
@@ -47,7 +93,7 @@ class PostControllerTest {
 
         var list = client.get("/api/posts");
         assertThat(list.status()).isEqualTo(200);
-        assertThat(list.body().get(0).get("title").asText()).isEqualTo("첫 글");
+        assertThat(list.body().get("items").get(0).get("title").asText()).isEqualTo("첫 글");
     }
 
     @Test
@@ -77,6 +123,56 @@ class PostControllerTest {
         assertThat(create.status()).isEqualTo(401);
         assertThat(anonymous.write("DELETE", "/api/posts/" + saved.getId(), null).status()).isEqualTo(401);
         assertThat(posts.count()).isEqualTo(before);
+    }
+
+    @Test
+    void 작성자가_수정하면_새_내용과_수정_시각이_조회된다() throws Exception {
+        long id = write("원래 제목", "원래 내용").body().get("id").asLong();
+        assertThat(client.get("/api/posts/" + id).body().get("updatedAt").isNull()).isTrue();
+
+        var updated = client.write("PUT", "/api/posts/" + id, Map.of("title", "  새 제목  ", "content", "새 내용"));
+        assertThat(updated.status()).isEqualTo(200);
+
+        var read = client.get("/api/posts/" + id).body();
+        assertThat(read.get("title").asText()).isEqualTo("새 제목");
+        assertThat(read.get("content").asText()).isEqualTo("새 내용");
+        assertThat(read.get("updatedAt").isNull()).isFalse();
+        assertThat(read.get("authorId").asLong()).isEqualTo(me.id());
+    }
+
+    @Test
+    void 남과_비로그인은_수정할_수_없고_원문이_남는다() throws Exception {
+        long id = write("내 글", "내용").body().get("id").asLong();
+        var change = Map.of("title", "바꾼 제목", "content", "바꾼 내용");
+
+        for (UserRole role : UserRole.values()) {
+            var other = new ApiClient(port);
+            other.login(ApiClient.createUser(users, encoder, role));
+            var reply = other.write("PUT", "/api/posts/" + id, change);
+            assertThat(reply.status()).isEqualTo(403);
+            assertThat(reply.code()).isEqualTo("FORBIDDEN");
+        }
+        assertThat(new ApiClient(port).write("PUT", "/api/posts/" + id, change).status()).isEqualTo(401);
+
+        Post post = posts.findById(id).orElseThrow();
+        assertThat(post.getTitle()).isEqualTo("내 글");
+        assertThat(post.getContent()).isEqualTo("내용");
+        assertThat(post.getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void 빈_제목으로는_수정되지_않는다() throws Exception {
+        long id = write("내 글", "내용").body().get("id").asLong();
+
+        for (String title : new String[] {"", "   "}) {
+            var reply = client.write("PUT", "/api/posts/" + id, Map.of("title", title, "content", "새 내용"));
+            assertThat(reply.status()).isEqualTo(400);
+        }
+
+        Post post = posts.findById(id).orElseThrow();
+        assertThat(post.getTitle()).isEqualTo("내 글");
+        assertThat(post.getContent()).isEqualTo("내용");
+        assertThat(post.getUpdatedAt()).isNull();
     }
 
     @Test

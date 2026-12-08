@@ -29,6 +29,9 @@ public class Post {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    /** 마지막 수정 시각. 수정한 적이 없으면 null. */
+    private LocalDateTime updatedAt;
+
     protected Post() {
     }
 
@@ -44,10 +47,17 @@ public class Post {
         this.createdAt = LocalDateTime.now();
     }
 
+    public void edit(String title, String content) {
+        this.title = title;
+        this.content = content;
+        this.updatedAt = LocalDateTime.now();
+    }
+
     public Long getId() { return id; }
     public String getTitle() { return title; }
     public String getContent() { return content; }
     public String getAuthor() { return author; }
     public Long getAuthorId() { return authorId; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
 }
