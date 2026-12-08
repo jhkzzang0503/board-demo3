@@ -14,6 +14,13 @@ export type Post = {
   createdAt: string;
 };
 
+export type PostPage = {
+  items: Post[];
+  page: number;
+  totalPages: number;
+  totalElements: number;
+};
+
 export type NewPost = Pick<Post, 'title' | 'content'>;
 
 export class ApiError extends Error {
@@ -54,6 +61,7 @@ export const logout = async () => {
   await fetchCsrfToken().catch(() => {});
 };
 
-export const listPosts = () => call<Post[]>('/api/posts');
+export const listPosts = (q: string, page: number) =>
+  call<PostPage>(`/api/posts?${new URLSearchParams({ q, page: String(page) })}`);
 export const createPost = (p: NewPost) => call<Post>('/api/posts', { method: 'POST', body: JSON.stringify(p) });
 export const deletePost = (id: number) => call<void>(`/api/posts/${id}`, { method: 'DELETE' });

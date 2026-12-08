@@ -1,8 +1,12 @@
 package demo.board;
 
 import jakarta.validation.Valid;
-import java.util.List;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -11,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -19,16 +24,23 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/posts")
 public class PostController {
 
+    private static final int PAGE_SIZE = 20;
+
     private final PostRepository posts;
 
     public PostController(PostRepository posts) {
         this.posts = posts;
     }
 
-    /** 목록. 페이지 나누기는 일부러 없다 — 시연 이슈로 남겨 둔다. */
+    /** 목록 · 검색. 최신순으로 20건씩이며 page 는 0 부터다. 검색어가 없으면 전체. */
     @GetMapping
-    public List<Post> list() {
-        return posts.findAllByOrderByIdDesc();
+    public PostPage list(@RequestParam(defaultValue = "") @Size(max = 100) String q,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(100000) int page) {
+        String keyword = q.strip();
+        Page<Post> found = posts
+                .findByTitleContainingIgnoreCaseOrContentContainingIgnoreCaseOrAuthorContainingIgnoreCaseOrderByIdDesc(
+                        keyword, keyword, keyword, PageRequest.of(page, PAGE_SIZE));
+        return new PostPage(found.getContent(), page, found.getTotalPages(), found.getTotalElements());
     }
 
     /** 전체 글 수. */
