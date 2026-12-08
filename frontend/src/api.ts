@@ -12,6 +12,14 @@ export type Post = {
   author: string;
   authorId: number | null;
   createdAt: string;
+  updatedAt: string | null;
+};
+
+export type PostPage = {
+  items: Post[];
+  page: number;
+  totalPages: number;
+  totalElements: number;
 };
 
 export type NewPost = Pick<Post, 'title' | 'content'>;
@@ -54,9 +62,12 @@ export const logout = async () => {
   await fetchCsrfToken().catch(() => {});
 };
 
-export const listPosts = () => call<Post[]>('/api/posts');
+export const listPosts = (q: string, page: number) =>
+  call<PostPage>(`/api/posts?${new URLSearchParams({ q, page: String(page) })}`);
 export const createPost = (p: NewPost) => call<Post>('/api/posts', { method: 'POST', body: JSON.stringify(p) });
-export const deletePost = (id: number) => call<void>(`/api/posts/${id}`, { method: 'DELETE' });
+export const updatePost = (id: number, p: NewPost) =>
+  call<Post>(`/api/posts/${id}`, { method: 'PUT', body: JSON.stringify(p) });
+export const deletePost =(id: number) => call<void>(`/api/posts/${id}`, { method: 'DELETE' });
 
 export type Notice = {
   id: number;
