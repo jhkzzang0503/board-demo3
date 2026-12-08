@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -47,6 +48,18 @@ public class PostController {
     public Post create(@Valid @RequestBody PostRequest req, @AuthenticationPrincipal BoardUser user) {
         // 제목 앞뒤 공백은 지운다 (#45). 공백만 있으면 @NotBlank 가 400 으로 막는다
         return posts.save(new Post(req.title().strip(), req.content(), user.getDisplayName(), user.getId()));
+    }
+
+    @PutMapping("/{id}")
+    public Post update(@PathVariable Long id, @Valid @RequestBody PostRequest req,
+            @AuthenticationPrincipal BoardUser user) {
+        Post post = get(id);
+        // 수정은 작성자만. 관리자도 남의 글은 고칠 수 없다
+        if (!user.getId().equals(post.getAuthorId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "작성자만 수정할 수 있습니다");
+        }
+        post.edit(req.title().strip(), req.content());
+        return posts.save(post);
     }
 
     @DeleteMapping("/{id}")
