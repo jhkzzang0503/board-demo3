@@ -12,6 +12,7 @@ export type Post = {
   author: string;
   authorId: number | null;
   createdAt: string;
+  updatedAt: string | null;
 };
 
 export type PostPage = {
@@ -64,4 +65,6 @@ export const logout = async () => {
 export const listPosts = (q: string, page: number) =>
   call<PostPage>(`/api/posts?${new URLSearchParams({ q, page: String(page) })}`);
 export const createPost = (p: NewPost) => call<Post>('/api/posts', { method: 'POST', body: JSON.stringify(p) });
-export const deletePost = (id: number) => call<void>(`/api/posts/${id}`, { method: 'DELETE' });
+export const updatePost = (id: number, p: NewPost) =>
+  call<Post>(`/api/posts/${id}`, { method: 'PUT', body: JSON.stringify(p) });
+export const deletePost =(id: number) => call<void>(`/api/posts/${id}`, { method: 'DELETE' });

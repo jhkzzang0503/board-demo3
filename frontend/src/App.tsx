@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { ApiError, createPost, deletePost, listPosts, login, logout, me, PostPage, User } from './api';
+import { ApiError, createPost, deletePost, listPosts, login, logout, me, PostPage, updatePost, User } from './api';
 import { formatDate } from './formatDate';
 
 export default function App() {
@@ -102,7 +102,27 @@ function Board({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
     setQuery((current) => ({ ...current }));
   };
 
-  const signOut = () => logout().then(onSignedOut).catch(fail);
+  // 수정 중인 글 (한 번에 하나). null 이면 수정 중이 아니다
+  const [editing, setEditing] = useState<{ id: number; title: string; content: string } | null>(null);
+
+  const saveEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    setError('');
+    try {
+      await updatePost(editing.id, { title: editing.title, content: editing.content });
+      setEditing(null);
+      // 보던 검색어 · 페이지 그대로 다시 불러온다
+      setQuery((current) => ({ ...current }));
+    } catch (err) {
+      fail(err as ApiError);
+    }
+  };
+
+  const signOut = () =>logout().then(onSignedOut).catch(fail);
+
+  // 검색 · 페이지 이동으로 수정 폼이 안 보이면 오류는 위 글쓰기 칸에 보인다
+  const editingShown = editing !== null && open === editing.id && result?.items.some((p) => p.id === editing.id);
 
   return (
     <>
@@ -115,7 +135,7 @@ function Board({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
         <input placeholder="제목" maxLength={255} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         <textarea placeholder="내용" rows={3} maxLength={4000} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} />
         <button type="submit">글쓰기</button>
-        {error && <p className="error">{error}</p>}
+        {error && !editingShown && <p className="error">{error}</p>}
       </form>
 
       <form onSubmit={search} className="search">
@@ -130,12 +150,28 @@ function Board({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
           <li key={p.id} className="card">
             <button className="title" onClick={() => setOpen(open === p.id ? null : p.id)}>{p.title}</button>
             <span className="meta" title={formatDate(p.createdAt).full}>{p.author} · {formatDate(p.createdAt).short}</span>
-            {open === p.id && (
+            {p.updatedAt && (
+              <span className="meta" title={formatDate(p.updatedAt).full}> · 수정됨 {formatDate(p.updatedAt).short}</span>
+            )}
+            {open === p.id && (editing?.id === p.id ? (
+              <form onSubmit={saveEdit} className="body">
+                <input aria-label="제목" maxLength={255} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+                <textarea aria-label="내용" rows={3} maxLength={4000} value={editing.content} onChange={(e) => setEditing({ ...editing, content: e.target.value })} />
+                <button type="submit">저장</button>
+                <button type="button" className="ghost" onClick={() => { setEditing(null); setError(''); }}>취소</button>
+                {error && <p className="error">{error}</p>}
+              </form>
+            ) : (
               <div className="body">
                 <p>{p.content}</p>
-                {p.authorId === user.id && <button className="ghost" onClick={() => remove(p.id)}>삭제</button>}
+                {p.authorId === user.id && (
+                  <>
+                    <button className="ghost" onClick={() => { setError(''); setEditing({ id: p.id, title: p.title, content: p.content }); }}>수정</button>
+                    <button className="ghost" onClick={() => remove(p.id)}>삭제</button>
+                  </>
+                )}
               </div>
-            )}
+            ))}
           </li>
         ))}
       </ul>
