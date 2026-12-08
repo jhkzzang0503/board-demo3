@@ -40,6 +40,52 @@ class PostControllerTest {
     }
 
     @Test
+    void 제목_본문_작성자로_검색하고_최신순이다() throws Exception {
+        String key = "k" + me.loginId();
+        Long byTitle = posts.save(new Post("제목 " + key, "내용", "개발자")).getId();
+        Long byContent = posts.save(new Post("제목", "내용 " + key.toUpperCase(), "개발자")).getId();
+        Long byAuthor = posts.save(new Post("제목", "내용", key)).getId();
+        posts.save(new Post("제목", "내용", "개발자"));
+
+        var found = client.get("/api/posts?q=" + key);
+
+        assertThat(found.status()).isEqualTo(200);
+        assertThat(found.body().get("items")).extracting(p -> p.get("id").asLong())
+                .containsExactly(byAuthor, byContent, byTitle);
+    }
+
+    @Test
+    void 일치하는_글이_없으면_빈_목록이다() throws Exception {
+        var found = client.get("/api/posts?q=none-" + me.loginId());
+
+        assertThat(found.status()).isEqualTo(200);
+        assertThat(found.body().get("items").size()).isZero();
+        assertThat(found.body().get("totalPages").asInt()).isZero();
+    }
+
+    @Test
+    void 글이_21건이면_20건과_1건으로_나뉜다() throws Exception {
+        String key = "p" + me.loginId();
+        for (int i = 0; i < 21; i++) {
+            posts.save(new Post(key, "내용", "개발자"));
+        }
+
+        var first = client.get("/api/posts?q=" + key).body();
+        var second = client.get("/api/posts?page=1&q=" + key).body();
+
+        assertThat(first.get("items").size()).isEqualTo(20);
+        assertThat(second.get("items").size()).isEqualTo(1);
+        assertThat(first.get("totalPages").asInt()).isEqualTo(2);
+        assertThat(first.get("totalElements").asLong()).isEqualTo(21);
+    }
+
+    @Test
+    void 범위를_벗어난_검색어와_페이지는_400이다() throws Exception {
+        assertThat(client.get("/api/posts?page=-1").status()).isEqualTo(400);
+        assertThat(client.get("/api/posts?q=" + "a".repeat(101)).status()).isEqualTo(400);
+    }
+
+    @Test
     void 글을_쓰고_목록에서_본다() throws Exception {
         var created = write("첫 글", "내용");
         assertThat(created.status()).isEqualTo(201);
@@ -47,7 +93,7 @@ class PostControllerTest {
 
         var list = client.get("/api/posts");
         assertThat(list.status()).isEqualTo(200);
-        assertThat(list.body().get(0).get("title").asText()).isEqualTo("첫 글");
+        assertThat(list.body().get("items").get(0).get("title").asText()).isEqualTo("첫 글");
     }
 
     @Test
